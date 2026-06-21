@@ -10,7 +10,8 @@
  * file can render its own `ModalBody` matching the original 90%/80% layout.
  * Migrated to shared primitives as part of Phase 5.b.6 (#18754).
  */
-import { useContext, useState, useEffect, ReactNode, FC } from 'react';
+import React, { useContext, useState, useEffect, ReactNode, FC, useMemo, useCallback } from 'react';
+
 import {
   ModalBody,
   List,
@@ -27,7 +28,10 @@ import {
   DARK_BLUE_GRAY,
   useMediaQuery,
 } from '@sistent/sistent';
+
 import { styled, useTheme } from '@/theme';
+import type { Theme as MuiTheme } from '@mui/material/styles';
+
 import { Modal } from '@/components/shared/Modal';
 import { ChevronButtonWrapper } from '../general/style';
 import ConnectionIcon from '@/assets/icons/Connection';
@@ -46,9 +50,9 @@ import { removeDuplicateVersions } from './helper';
 
 const DRAWER_WIDTH = 250;
 
-const StyledDrawer = styled(Drawer, { shouldForwardProp: (prop) => prop !== 'open' })<{
-  open?: boolean;
-}>(({ theme, open }) => ({
+const StyledDrawer = styled(Drawer, { shouldForwardProp: (prop) => prop !== 'open' })(
+  ({ theme, open }: { theme: MuiTheme; open?: boolean }) => ({
+
   width: DRAWER_WIDTH,
   flexShrink: 0,
   whiteSpace: 'nowrap',
@@ -116,7 +120,7 @@ const StyledMainContent = styled(Box)(() => ({
 // Override Sistent/MUI Dialog defaults so the modal occupies ~90%/80% of the
 // viewport in normal mode and collapses to a full-width sheet on smaller
 // screens. Mirrors the legacy `StyledModal` behaviour.
-const StyledRegistryModal = styled(Modal)(({ theme }) => ({
+const StyledRegistryModal = styled(Modal)(({ theme }: { theme: MuiTheme }) => ({
   zIndex: 1500,
   '& .MuiDialog-paperFullScreen': {
     margin: 0,
@@ -155,7 +159,7 @@ interface CountSummary {
   registrants: number;
 }
 
-const getNavItems = (theme: ReturnType<typeof useTheme>, counts: CountSummary): NavItemDef[] => [
+const getNavItems = (theme: MuiTheme, counts: CountSummary): NavItemDef[] => [
   {
     id: MODELS,
     label: `Models (${counts.models?.toLocaleString() || 0})`,
@@ -172,6 +176,7 @@ const getNavItems = (theme: ReturnType<typeof useTheme>, counts: CountSummary): 
     icon: (
       <ConnectionIcon
         {...iconSmall}
+        // Keep the original icon component contract: fill plus two-tones.
         fill={theme.palette.icon.default}
         primaryFill={theme.palette.icon.default}
         secondaryFill={theme.palette.icon.default}
@@ -247,18 +252,30 @@ interface NavigationProps {
 }
 
 export const Navigation: FC<NavigationProps> = ({ setHeaderInfo }) => {
-  const theme = useTheme();
-  const closeList = useMediaQuery(theme.breakpoints.down('xl'));
+  const theme = useTheme() as MuiTheme;
+  const closeList = useMediaQuery(theme.breakpoints.down('xl')) as boolean;
+
   const [open, setOpen] = useState(!closeList);
+
   const registryContext = useContext(RegistryModalContext);
-  const { selectedView, searchText, selectedItemUUID } = registryContext;
+  const { open: isModalOpen, selectedView, searchText, selectedItemUUID } = registryContext;
   const [selectedId, setSelectedId] = useState<string>(selectedView || MODELS);
 
   useEffect(() => {
-    if (selectedView && selectedView !== selectedId) {
-      setSelectedId(selectedView);
+    if (!isModalOpen) {
+      setSelectedId(MODELS);
+      setHeaderInfo({
+        title: 'Registry',
+        icon: <FileIcon {...iconMedium} fill={theme.palette.icon.default} />,
+      });
+      return;
     }
-  }, [selectedView]);
+
+    const nextView = selectedView || MODELS;
+    if (nextView !== selectedId) {
+      setSelectedId(nextView);
+    }
+  }, [isModalOpen, selectedView, selectedId, setHeaderInfo, theme]);
 
   const { data: modelsData } = useGetMeshModelsQuery({
     params: { pagesize: 'all' },
@@ -278,19 +295,22 @@ export const Navigation: FC<NavigationProps> = ({ setHeaderInfo }) => {
     relationships: relationshipsData?.totalCount ?? relationshipsData?.total_count ?? 0,
     registrants: registrantsData?.totalCount ?? registrantsData?.total_count ?? 0,
   };
-  const navConfig = getNavItems(theme, counts);
+  const navConfig = useMemo(() => getNavItems(theme, counts), [theme, counts]);
 
   const handleDrawerToggle = () => setOpen((prev) => !prev);
 
-  const updateHeaderInfo = (id: string) => {
-    const item = navConfig.find((nav) => nav.id === id);
-    if (item) {
-      setHeaderInfo({
-        title: `Registry - ${id}`,
-        icon: <FileIcon {...iconMedium} fill={theme.palette.common.white} />,
-      });
-    }
-  };
+  const updateHeaderInfo = useCallback(
+    (id: string) => {
+      const item = navConfig.find((nav) => nav.id === id);
+      if (item) {
+        setHeaderInfo({
+          title: `Registry - ${id}`,
+          icon: <FileIcon {...iconMedium} fill={theme.palette.common.white} />,
+        });
+      }
+    },
+    [navConfig, setHeaderInfo, theme],
+  );
 
   const handleItemSelect = (id: string) => {
     setSelectedId(id);
@@ -298,10 +318,11 @@ export const Navigation: FC<NavigationProps> = ({ setHeaderInfo }) => {
     updateHeaderInfo(id);
   };
 
-  // Set initial header info on component mount
   useEffect(() => {
-    updateHeaderInfo(selectedId);
-  }, [selectedId, theme]);
+    if (isModalOpen) {
+      updateHeaderInfo(selectedId);
+    }
+  }, [isModalOpen, selectedId, updateHeaderInfo]);
 
   return (
     <Box sx={{ display: 'flex', position: 'relative', height: '100%', gap: '1rem' }}>
@@ -327,6 +348,7 @@ export const Navigation: FC<NavigationProps> = ({ setHeaderInfo }) => {
       </StyledMainContent>
       <ChevronButtonWrapper
         isCollapsed={!open}
+
         onClick={handleDrawerToggle}
         sx={{
           position: 'absolute',
@@ -359,13 +381,23 @@ export const Navigation: FC<NavigationProps> = ({ setHeaderInfo }) => {
 };
 
 const RegistryModal: FC = () => {
-  const theme = useTheme();
+  const theme = useTheme() as MuiTheme;
+
   const isSmallScreen = useMediaQuery(theme.breakpoints.down('md'));
   const registryContext = useContext(RegistryModalContext);
   const [headerInfo, setHeaderInfo] = useState<HeaderInfo>({
     title: 'Registry',
     icon: <FileIcon {...iconMedium} fill={theme.palette.icon.default} />,
   });
+
+  useEffect(() => {
+    if (!registryContext.open) {
+      setHeaderInfo({
+        title: 'Registry',
+        icon: <FileIcon {...iconMedium} fill={theme.palette.icon.default} />,
+      });
+    }
+  }, [registryContext.open, theme]);
 
   return (
     <StyledRegistryModal

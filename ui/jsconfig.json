@@ -1,7 +1,8 @@
 {
-  "compilerOptions": {
+"compilerOptions": {
     "jsx": "react",
     "baseUrl": ".",
+    "ignoreDeprecations": "6.0",
     "paths": {
       "@/components/*": ["components/*"],
       "@/graphql/*": ["graphql/*"],

@@ -46,11 +46,11 @@ vi.mock('@sistent/sistent', () => ({
   ListItemIcon: ({ children }: any) => <span>{children}</span>,
   ListItemText: ({ primary }: any) => <span>{primary}</span>,
   IconButton: ({ children, onClick }: any) => <button onClick={onClick}>{children}</button>,
-  ChevronLeftIcon: (props) =>
+  ChevronLeftIcon: (props: React.SVGProps<SVGSVGElement>) =>
     React.createElement('svg', { 'data-component': 'chevron-left-icon', ...props }),
-  ChevronRightIcon: (props) =>
+  ChevronRightIcon: (props: React.SVGProps<SVGSVGElement>) =>
     React.createElement('svg', { 'data-component': 'chevron-right-icon', ...props }),
-  LeftArrowIcon: (props) =>
+  LeftArrowIcon: (props: React.SVGProps<SVGSVGElement>) =>
     React.createElement('svg', { 'data-component': 'left-arrow-icon', ...props }),
   FileIcon: () => <svg data-testid="file-icon" />,
   InfoIcon: () => <svg data-testid="info-icon" />,
@@ -91,8 +91,13 @@ vi.mock('@sistent/sistent', () => ({
   },
 }));
 
-vi.mock('@/assets/icons/Connection', () => ({ default: () => <svg /> }));
+vi.mock('@/assets/icons/Connection', () => ({
+  default: (_props: Record<string, unknown>) => <svg data-testid="relationships-icon" />,
+}));
+
+
 vi.mock('@/assets/icons/Component', () => ({ default: () => <svg /> }));
+
 vi.mock('@/components/shared/Modal', () => ({
   Modal: ({ children, isOpen, title }: any) =>
     isOpen ? (
@@ -114,9 +119,10 @@ vi.mock('./MeshModelComponent', () => ({
 }));
 
 vi.mock('css/icons.styles', () => ({
-  iconMedium: {},
-  iconSmall: {},
+  iconMedium: { width: 20, height: 20 },
+  iconSmall: { width: 20, height: 20 },
 }));
+
 
 vi.mock('../../constants/navigator', () => ({
   MODELS: 'Models',
@@ -173,6 +179,7 @@ const wrap = (ui: React.ReactElement, ctx: any) => (
   <RegistryModalContext.Provider value={ctx}>{ui}</RegistryModalContext.Provider>
 );
 
+
 describe('RegistryModal', () => {
   const baseCtx = () => ({
     open: false,
@@ -221,6 +228,9 @@ describe('Navigation', () => {
     expect(screen.getByText('Relationships (3)')).toBeInTheDocument();
     expect(screen.getByText('Registrants (5)')).toBeInTheDocument();
 
+    // Regression guard: ensure icon node for Relationships exists.
+    expect(screen.getByTestId('relationships-icon')).toBeInTheDocument();
+
     const wrapped = screen.getByTestId('mesh-model-component');
     expect(wrapped).toHaveAttribute('data-view', 'Models');
     expect(wrapped).toHaveAttribute('data-search', 'hello');
@@ -239,5 +249,21 @@ describe('Navigation', () => {
 
     expect(ctx.setSelectedView).toHaveBeenCalledWith('Components');
     expect(setHeaderInfo).toHaveBeenCalled();
+  });
+
+  it('resets the header to the default state when the modal closes', () => {
+    const setHeaderInfo = vi.fn();
+    const ctx = baseCtx();
+    ctx.open = true;
+    ctx.selectedView = 'Components';
+
+    const { rerender } = render(wrap(<Navigation setHeaderInfo={setHeaderInfo} />, ctx));
+    expect(setHeaderInfo).toHaveBeenCalled();
+
+    ctx.open = false;
+    rerender(wrap(<Navigation setHeaderInfo={setHeaderInfo} />, ctx));
+
+    const lastHeaderInfo = setHeaderInfo.mock.calls.at(-1)?.[0];
+    expect(lastHeaderInfo?.title).toBe('Registry');
   });
 });

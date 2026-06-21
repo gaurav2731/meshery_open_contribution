@@ -1,5 +1,12 @@
 import React from 'react';
 
+interface ComponentIconProps extends React.SVGProps<SVGSVGElement> {
+  color?: string;
+  fill?: string;
+  secondaryfill?: string;
+  className?: string;
+}
+
 const ComponentIcon = ({
   width = '24px',
   height = '24px',
@@ -8,7 +15,7 @@ const ComponentIcon = ({
   secondaryfill,
   className,
   ...props
-}) => {
+}: ComponentIconProps) => {
   if (color) {
     return (
       <svg

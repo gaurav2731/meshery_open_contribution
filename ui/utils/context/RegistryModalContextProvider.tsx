@@ -1,6 +1,25 @@
 import React, { useState } from 'react';
 
-export const RegistryModalContext = React.createContext({
+interface RegistryModalParams {
+  tab?: string;
+  searchText?: string;
+  selectedItemUUID?: string;
+}
+
+interface RegistryModalContextValue {
+  open: boolean;
+  openModal: () => void;
+  closeModal: () => void;
+  openModalWithParams: (params?: RegistryModalParams) => void;
+  selectedView: string;
+  setSelectedView: (view: string) => void;
+  searchText: string;
+  setSearchText: (text: string) => void;
+  selectedItemUUID: string;
+  setSelectedItemUUID: (uuid: string) => void;
+}
+
+export const RegistryModalContext = React.createContext<RegistryModalContextValue>({
   open: false,
   openModal: () => {},
   closeModal: () => {},
@@ -13,13 +32,13 @@ export const RegistryModalContext = React.createContext({
   setSelectedItemUUID: () => {},
 });
 
-const RegistryModalContextProvider = ({ children }) => {
+const RegistryModalContextProvider = ({ children }: { children: React.ReactNode }) => {
   const [registryModal, setRegistryModal] = useState(false);
   const [selectedView, setSelectedView] = useState('Models');
   const [searchText, setSearchText] = useState('');
   const [selectedItemUUID, setSelectedItemUUID] = useState('');
 
-  const openModalWithParams = (params = {}) => {
+  const openModalWithParams = (params: RegistryModalParams = {}) => {
     if (params.tab) setSelectedView(params.tab);
     if (params.searchText) setSearchText(params.searchText);
     if (params.selectedItemUUID) setSelectedItemUUID(params.selectedItemUUID);
@@ -28,7 +47,7 @@ const RegistryModalContextProvider = ({ children }) => {
 
   const closeModal = () => {
     setRegistryModal(false);
-    // Reset parameters when closing
+    setSelectedView('Models');
     setSearchText('');
     setSelectedItemUUID('');
   };

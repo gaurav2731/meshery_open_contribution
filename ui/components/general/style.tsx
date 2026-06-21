@@ -373,7 +373,7 @@ export const NavigatorFooter = styled('div')({
 
 export const ChevronButtonWrapper = styled('div', {
   shouldForwardProp: (prop) => prop !== 'isCollapsed',
-})(({ isCollapsed, theme }) => ({
+})<{ isCollapsed?: boolean }>(({ isCollapsed, theme }) => ({
   backgroundColor: theme.palette.background.tabs,
   color: isCollapsed ? theme.palette.background.constant.white : 'inherit',
   boxShadow: !isCollapsed
