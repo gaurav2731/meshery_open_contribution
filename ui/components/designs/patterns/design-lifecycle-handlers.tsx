@@ -4,8 +4,7 @@ import { DoneAll as DoneAllIcon } from '@/assets/icons';
 import UndeployIcon from '../../../public/static/img/UndeployIcon';
 import DryRunIcon from '@/assets/icons/DryRunIcon';
 import CheckIcon from '@/assets/icons/CheckIcon';
-import { UnDeployStepper, DeployStepper } from '../lifecycle/DeployStepper';
-import { DryRunDesign } from '../lifecycle/DryRun';
+import { UnDeployStepper, DeployStepper, DryRunStepper } from '../lifecycle/DeployStepper';
 import { ValidateDesign } from '../lifecycle/ValidateDesign';
 import { DEPLOYMENT_TYPE } from '../lifecycle/common';
 import { parseDesignFile } from '../../../utils/utils';
@@ -68,18 +67,15 @@ export function buildDesignLifecycleHandlers({
 
     const design = parseDesignFile(pattern_file);
     designLifecycleModal.openModal({
-      title: `Dryrun design "${name}"`,
+      title: `Dry Run design "${name}"`,
       headerIcon: <DryRunIcon fill="#fff" height={'2rem'} width={'2rem'} />,
+      // DryRunStepper manages its own ModalBody + ModalFooter layout (same as DeployStepper)
       reactNode: (
-        <ModalBody style={{ minWidth: '30rem', width: 'auto' }}>
-          <DryRunDesign
-            handleClose={designLifecycleModal.closeModal}
-            validationMachine={designValidationActorRef}
-            design={design}
-            deployment_type={DEPLOYMENT_TYPE.DEPLOY}
-            selectedK8sContexts={selectedK8sContexts}
-          />
-        </ModalBody>
+        <DryRunStepper
+          handleClose={designLifecycleModal.closeModal}
+          validationMachine={designValidationActorRef}
+          design={design}
+        />
       ),
     });
   };

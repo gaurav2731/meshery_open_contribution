@@ -395,3 +395,152 @@ export const UnDeployStepper = ({ handleClose, design, handleUndeploy, validatio
     />
   </ProviderStoreWrapper>
 );
+
+// ─── Dry Run Stepper ────────────────────────────────────────────────────────
+// Follows the same step-based flow as Deploy:
+//   1. Validate Design
+//   2. Identify Environments  (so dry-run is scoped to real k8s targets)
+//   3. Dry Run                (actual API call with dryRun=true)
+// The user can then close the modal or fix errors. No deployment is made.
+
+export const UpdateDryRunStepper = ({
+  handleClose,
+  deployment_type = DEPLOYMENT_TYPE.DEPLOY,
+  design,
+  validationMachine,
+}) => {
+  const [includeDependencies, setIncludeDependencies] = useState(false);
+
+  const isDryRunning = useIsValidatingDryRun(validationMachine);
+
+  const selectedK8sConnections = useSelector(selectAllSelectedK8sConnections);
+  const selectedDeployableK8scontextIds = selectedK8sConnections.map(
+    (k8sConnection) => k8sConnection.metadata.id,
+  );
+
+  const dryRunStepper = useStepper({
+    steps: [
+      {
+        component: (
+          <StepContent>
+            <ValidateDesign
+              data-testid="dry-run-validate-design-step"
+              handleClose={handleClose}
+              validationMachine={validationMachine}
+              design={design}
+            />
+          </StepContent>
+        ),
+        icon: CheckIcon,
+        helpText: `Validate the design schema before running a dry run, [learn more](https://docs.meshery.io/guides/infrastructure-management/overview) about the validation process`,
+        label: 'Validate Design',
+      },
+      {
+        // Reuse the existing self-contained SelectTargetStep component so it
+        // manages its own local isEnvironmentModalOpen state — avoids
+        // stale-closure bugs from inlining JSX that captures parent state.
+        component: (
+          <StepContent>
+            <SelectTargetStep />
+          </StepContent>
+        ),
+        helpText:
+          'Select the environment and cluster to scope the dry run against, [learn more](https://docs.meshery.io/guides/infrastructure-management/overview) about the environment selection',
+        icon: EnvironmentIcon,
+        label: 'Identify Environments',
+      },
+      {
+        component: (
+          <StepContent>
+            <DryRunStep
+              selectedK8sContexts={selectedDeployableK8scontextIds}
+              design={design}
+              validationMachine={validationMachine}
+              handleClose={handleClose}
+              deployment_type={deployment_type}
+              includeDependencies={includeDependencies}
+              setIncludeDependencies={setIncludeDependencies}
+              // No bypass / no post-dry-run deployment step in this stepper;
+              // pass null so the bypass checkbox is never rendered here.
+              setBypassDryRun={() => {}}
+              dryRunErrors={null}
+            />
+          </StepContent>
+        ),
+        helpText:
+          'Dry Run simulates the deployment against your selected environments. No resources are created — errors are surfaced here so you can fix them before deploying.',
+        label: 'Dry Run',
+        icon: DryRunIcon,
+      },
+    ],
+  });
+
+  const transitionConfig = {
+    0: {
+      canGoNext: () => true,
+      nextButtonText: 'Next',
+      nextAction: () => dryRunStepper.handleNext(),
+    },
+    1: {
+      // Must select at least one k8s connection before running dry run.
+      canGoNext: () => selectedK8sConnections.length > 0,
+      nextButtonText: 'Run Dry Run',
+      nextAction: () => dryRunStepper.handleNext(),
+    },
+    2: {
+      // Allow closing once the dry run API call finishes.
+      canGoNext: () => !isDryRunning,
+      nextButtonText: 'Done',
+      nextAction: handleClose,
+    },
+  };
+
+  const canGoNext = transitionConfig[dryRunStepper.activeStep].canGoNext();
+  const nextButtonText = transitionConfig[dryRunStepper.activeStep].nextButtonText;
+
+  return (
+    <>
+      <ModalBody style={{ padding: 0 }}>
+        <Box>
+          <CustomizedStepper {...dryRunStepper} ContentWrapper={StepWrapper}>
+            {dryRunStepper.activeStepComponent}
+          </CustomizedStepper>
+        </Box>
+      </ModalBody>
+      <ModalFooter
+        variant="filled"
+        helpText={
+          dryRunStepper.steps[dryRunStepper.activeStep]?.helpText || 'Dry run the current design'
+        }
+      >
+        <Box style={{ width: '100%', display: 'flex', gap: '1rem', justifyContent: 'end' }}>
+          <ModalButtonSecondary
+            data-testid="dry-run-stepper-back-btn"
+            onClick={dryRunStepper.goBack}
+            disabled={!dryRunStepper.canGoBack}
+          >
+            Back
+          </ModalButtonSecondary>
+          <ModalButtonPrimary
+            data-testid="dry-run-stepper-next-btn"
+            disabled={!canGoNext}
+            onClick={transitionConfig[dryRunStepper.activeStep].nextAction}
+          >
+            {nextButtonText}
+          </ModalButtonPrimary>
+        </Box>
+      </ModalFooter>
+    </>
+  );
+};
+
+export const DryRunStepper = ({ handleClose, design, validationMachine }) => (
+  <ProviderStoreWrapper>
+    <UpdateDryRunStepper
+      handleClose={handleClose}
+      design={design}
+      validationMachine={validationMachine}
+      deployment_type={DEPLOYMENT_TYPE.DEPLOY}
+    />
+  </ProviderStoreWrapper>
+);
